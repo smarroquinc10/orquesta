@@ -231,8 +231,7 @@ def disponible(nombre):
     if not cfg:
         return False
     if nombre == "codex":
-        import shutil
-        return bool(shutil.which("codex"))
+        return bool(_ejecutable_confiable("codex"))
     if nombre == "gemini":
         if _gemini_modo() == "apikey":
             return bool(os.environ.get(cfg["env"]))
@@ -740,6 +739,32 @@ def _norm_usage(u):
     }
 
 
+def _ejecutable_confiable(nombre):
+    """Ruta absoluta de un ejecutable buscado SOLO en entradas absolutas del
+    PATH, nunca en la carpeta actual ni en entradas vacias o relativas.
+    Evita ejecutar un binario plantado en el directorio de trabajo."""
+    import shutil
+    cwd = Path.cwd().resolve()
+    seguras = []
+    for d in os.environ.get("PATH", "").split(os.pathsep):
+        d = d.strip().strip('"')
+        if not d or not os.path.isabs(d):
+            continue
+        try:
+            if Path(d).resolve() == cwd:
+                continue
+        except OSError:
+            continue
+        seguras.append(d)
+    ruta = shutil.which(nombre, path=os.pathsep.join(seguras))
+    if not ruta:
+        return None
+    ruta = Path(ruta).resolve()
+    if ruta.parent == cwd:
+        return None
+    return str(ruta)
+
+
 def _ruta_cache_token():
     """Cache del token OAuth en la carpeta de cache del usuario, nunca en el repo.
 
@@ -767,12 +792,10 @@ def _token_adc():
     except (OSError, ValueError, KeyError):
         pass
 
-    import shutil
-    gcloud = shutil.which("gcloud")
-    if not gcloud or Path(gcloud).resolve().parent == Path.cwd().resolve():
+    gcloud = _ejecutable_confiable("gcloud")
+    if not gcloud:
         raise AskError("gcloud no esta instalado o no es confiable. Instala el "
                        "Google Cloud SDK o usa GEMINI_AUTH=apikey con GEMINI_API_KEY")
-    gcloud = str(Path(gcloud).resolve())
     base = ([os.environ.get("COMSPEC", "cmd.exe"), "/c", gcloud]
             if gcloud.lower().endswith((".cmd", ".bat")) else [gcloud])
     for cmd in (base + ["auth", "application-default", "print-access-token"],):
@@ -1352,16 +1375,18 @@ def _call_codex_cli(model, prompt, system, pensar=None, timeout=1200):
     El prompt va por stdin ('-') para no chocar con el limite de la linea de
     ordenes de Windows. La respuesta final se lee de --output-last-message.
     """
-    import shutil
     import subprocess
     import tempfile
-    exe = shutil.which("codex")
+    exe = _ejecutable_confiable("codex")
     if not exe:
-        raise AskError("Codex CLI no esta instalado (npm i -g @openai/codex)")
+        raise AskError("Codex CLI no esta instalado o no es confiable "
+                       "(npm i -g @openai/codex)")
     entrada = (f"[Instrucciones]\n{system}\n\n" if system else "") + prompt
     with tempfile.TemporaryDirectory(prefix="orquesta-codex-") as tmp:
         salida = Path(tmp) / "respuesta.txt"
-        cmd = [exe, "exec", "--skip-git-repo-check", "-s", "read-only",
+        lanzador = ([os.environ.get("COMSPEC", "cmd.exe"), "/c", exe]
+                    if exe.lower().endswith((".cmd", ".bat")) else [exe])
+        cmd = [*lanzador, "exec", "--skip-git-repo-check", "-s", "read-only",
                "-C", tmp, "-o", str(salida)]
         if model and model != "auto":
             cmd += ["-m", model]
