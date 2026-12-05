@@ -742,27 +742,38 @@ def _norm_usage(u):
 def _ejecutable_confiable(nombre):
     """Ruta absoluta de un ejecutable buscado SOLO en entradas absolutas del
     PATH, nunca en la carpeta actual ni en entradas vacias o relativas.
-    Evita ejecutar un binario plantado en el directorio de trabajo."""
-    import shutil
+    Evita ejecutar un binario plantado en el directorio de trabajo.
+
+    No usa shutil.which: en Windows este agrega la carpeta actual a la
+    busqueda. Se recorre el PATH a mano y se rechaza todo lo que quede dentro
+    de la carpeta actual, antes y despues de resolver enlaces."""
     cwd = Path.cwd().resolve()
-    seguras = []
+
+    def dentro_de_cwd(p):
+        try:
+            return p.resolve().is_relative_to(cwd) or p.absolute().is_relative_to(cwd)
+        except (OSError, ValueError):
+            return True
+
+    if os.name == "nt":
+        extensiones = [e.lower() for e in os.environ.get(
+            "PATHEXT", ".COM;.EXE;.BAT;.CMD").split(";") if e]
+        if os.path.splitext(nombre)[1].lower() in extensiones:
+            extensiones = [""]
+    else:
+        extensiones = [""]
     for d in os.environ.get("PATH", "").split(os.pathsep):
         d = d.strip().strip('"')
-        if not d or not os.path.isabs(d):
+        if not d or not os.path.isabs(d) or dentro_de_cwd(Path(d)):
             continue
-        try:
-            if Path(d).resolve() == cwd:
+        for ext in extensiones:
+            candidato = Path(d) / (nombre + ext)
+            if not candidato.is_file() or dentro_de_cwd(candidato):
                 continue
-        except OSError:
-            continue
-        seguras.append(d)
-    ruta = shutil.which(nombre, path=os.pathsep.join(seguras))
-    if not ruta:
-        return None
-    ruta = Path(ruta).resolve()
-    if ruta.parent == cwd:
-        return None
-    return str(ruta)
+            if os.name != "nt" and not os.access(candidato, os.X_OK):
+                continue
+            return str(candidato.resolve())
+    return None
 
 
 def _ruta_cache_token():
