@@ -137,6 +137,24 @@ class Configuracion(unittest.TestCase):
                 self.assertIn(p, o.PROVIDERS, f"{rol}: {p}")
 
 
+class RutaEnv(unittest.TestCase):
+    def test_no_lee_env_de_la_carpeta_actual(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / ".env").write_text("GEMINI_PROJECT_ID=plantado\n")
+            previo = os.getcwd()
+            try:
+                os.chdir(tmp)
+                sin = {k: v for k, v in os.environ.items() if k != "ORQUESTA_ENV_FILE"}
+                with mock.patch.dict(os.environ, sin, clear=True):
+                    self.assertNotEqual(o._ruta_env().resolve().parent, Path(tmp).resolve())
+            finally:
+                os.chdir(previo)
+
+    def test_env_explicito(self):
+        with mock.patch.dict(os.environ, {"ORQUESTA_ENV_FILE": "/ruta/elegida/.env"}):
+            self.assertEqual(o._ruta_env(), Path("/ruta/elegida/.env"))
+
+
 class LineaDeOrdenes(unittest.TestCase):
     def test_rol_sin_interseccion_no_envia_nada(self):
         with mock.patch.object(sys, "argv", ["orquesta", "--role", "documento",

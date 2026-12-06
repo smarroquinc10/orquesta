@@ -58,7 +58,19 @@ def _carpeta_datos():
     return base / "orquesta"
 
 
-ENV_FILE = Path.cwd() / ".env" if (Path.cwd() / ".env").exists() else BASE_DIR / ".env"
+def _ruta_env():
+    """El .env se lee de un lugar fijo, nunca de la carpeta actual: un .env
+    plantado en un directorio ajeno podria cambiar proyecto, modelos o rutas.
+    Orden: ORQUESTA_ENV_FILE explicito, junto al script, carpeta de datos."""
+    explicito = os.environ.get("ORQUESTA_ENV_FILE")
+    if explicito:
+        return Path(explicito)
+    if (BASE_DIR / ".env").exists():
+        return BASE_DIR / ".env"
+    return _carpeta_datos() / ".env"
+
+
+ENV_FILE = _ruta_env()
 LOG_FILE = Path(os.environ.get("ORQUESTA_LOG_FILE") or (_carpeta_datos() / "orquesta_log.jsonl"))
 _LOG_LOCK = threading.Lock()
 USER_AGENT = os.environ.get("ORQUESTA_USER_AGENT", "orquesta/1.0")

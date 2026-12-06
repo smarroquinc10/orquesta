@@ -54,9 +54,11 @@ Or run it straight from the repository:
 ```bash
 git clone https://github.com/smarroquinc10/orquesta.git
 cd orquesta
-cp .env.example .env   # fill in only the providers you use; orquesta reads .env from the current folder
+cp .env.example .env   # fill in only the providers you use
 python orquesta.py --list
 ```
+
+orquesta never reads a `.env` from the folder you run it in. It reads, in order: the file named by `ORQUESTA_ENV_FILE`, a `.env` next to `orquesta.py`, or `orquesta/.env` in your user data folder (`%LOCALAPPDATA%` on Windows, `~/.local/state` elsewhere). Variables already set in the environment always win.
 
 Gemini works either with `GEMINI_API_KEY` alone, or through Vertex AI with `GEMINI_PROJECT_ID` and `gcloud auth application-default login`. `GEMINI_AUTH=apikey|adc` forces one of them.
 
