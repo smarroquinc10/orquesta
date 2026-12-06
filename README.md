@@ -45,9 +45,16 @@ Working with several model providers at once has three recurring problems:
 Python 3.10 or newer. No packages are required. If the `anthropic` package is installed, it is used for Anthropic calls, pinned to `https://api.anthropic.com`.
 
 ```bash
+pipx install orquesta-llm      # or: pip install orquesta-llm
+orquesta --list
+```
+
+Or run it straight from the repository:
+
+```bash
 git clone https://github.com/smarroquinc10/orquesta.git
 cd orquesta
-cp .env.example .env   # fill in only the providers you use
+cp .env.example .env   # fill in only the providers you use; orquesta reads .env from the current folder
 python orquesta.py --list
 ```
 

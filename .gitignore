@@ -7,3 +7,6 @@
 .adc_token_cache.json
 __pycache__/
 *.pyc
+dist/
+build/
+*.egg-info/

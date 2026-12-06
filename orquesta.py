@@ -44,8 +44,22 @@ for _flujo in (sys.stdout, sys.stderr):
 
 TIMEOUT = 300
 BASE_DIR = Path(__file__).parent
-ENV_FILE = BASE_DIR / ".env"
-LOG_FILE = Path(os.environ.get("ORQUESTA_LOG_FILE") or (BASE_DIR / "orquesta_log.jsonl"))
+
+
+def _carpeta_datos():
+    """Carpeta del registro: junto al script si se ejecuta desde el repo; en la
+    carpeta de datos del usuario si se instalo como paquete."""
+    if (BASE_DIR / ".git").exists() or (BASE_DIR / ".env").exists():
+        return BASE_DIR
+    if os.name == "nt":
+        base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+    else:
+        base = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state")
+    return base / "orquesta"
+
+
+ENV_FILE = Path.cwd() / ".env" if (Path.cwd() / ".env").exists() else BASE_DIR / ".env"
+LOG_FILE = Path(os.environ.get("ORQUESTA_LOG_FILE") or (_carpeta_datos() / "orquesta_log.jsonl"))
 _LOG_LOCK = threading.Lock()
 USER_AGENT = os.environ.get("ORQUESTA_USER_AGENT", "orquesta/1.0")
 
@@ -537,6 +551,10 @@ def _escribir_con_candado(linea):
     """
     ruta_lock = str(LOG_FILE) + ".lock"
     lf = None
+    try:
+        LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        pass
     try:
         lf = os.open(ruta_lock, os.O_CREAT | os.O_RDWR, 0o600)
         try:
