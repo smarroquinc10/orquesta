@@ -291,18 +291,20 @@ def guardia_pii(texto, proveedores, permitir=False):
 
 
 ROLES = {
-    "revision":  ["codex", "openai", "deepseek", "glm", "grok", "kimi", "mistral", "claude"],
+    "revision":  ["codex", "claude", "openai", "glm", "deepseek", "grok", "kimi", "mistral"],
     "resumen":   ["claude", "openai", "deepseek", "gemini", "kimi", "glm"],
     "extraccion": ["claude", "openai", "deepseek", "gemini", "glm"],
-    "contexto":  ["gemini", "deepseek", "kimi", "glm", "claude"],
+    "contexto":  ["gemini", "claude", "kimi", "deepseek", "glm"],
     "documento": ["gemini", "claude", "openai", "deepseek", "kimi"],
-    "hechos":    ["sonar", "grok", "gemini", "deepseek", "claude"],
-    "alterno":   ["grok", "codex", "openai", "deepseek", "glm", "kimi", "mistral", "claude"],
-    "rapido":    ["groq", "openai", "deepseek", "glm", "claude"],
+    "hechos":    ["sonar", "grok", "gemini", "claude", "deepseek"],
+    "alterno":   ["grok", "codex", "openai", "claude", "deepseek", "glm", "kimi", "mistral"],
+    "rapido":    ["groq", "claude", "openai", "deepseek", "glm"],
 }
 
-ROLES_CLAUDE_ADELANTE = {r.strip() for r in os.environ.get(
-    "ORQUESTA_CLAUDE_PRIMERO", "").split(",") if r.strip()}
+for _rol in list(ROLES):
+    _orden = os.environ.get(f"ORQUESTA_ROL_{_rol.upper()}", "")
+    if _orden.strip():
+        ROLES[_rol] = [n.strip().lower() for n in _orden.split(",") if n.strip()]
 
 _ROL_ACTUAL = None
 _EN_CADENA = False
@@ -1716,7 +1718,7 @@ def cmd_doctor():
     print("=" * 62)
 
     print("\n[1/2] Proveedores (llamada real a cada uno)")
-    nombres = [n for n in PROVIDERS if n != "claude"]
+    nombres = list(PROVIDERS)
 
     def probar(n):
         try:
@@ -1927,22 +1929,16 @@ def main():
                       file=sys.stderr)
                 return 2
             cadena = filtrada
-        if args.role in ROLES_CLAUDE_ADELANTE:
-            final = []
-        else:
-            final = [n for n in cadena if n == "claude"]
-            cadena = [n for n in cadena if n != "claude"]
         caidos = [n for n in cadena if _racha_de_fallos(n)]
         if caidos:
             cadena = [n for n in cadena if n not in caidos] + caidos
             print(f"[cortacircuitos] al final de la cadena por fallos "
                   f"recientes: {', '.join(caidos)}", file=sys.stderr)
-        cadena = cadena + final
         global _ROL_ACTUAL, _EN_CADENA
         _ROL_ACTUAL, _EN_CADENA = args.role, len(cadena) > 1
         resultados, intentos = [], []
         vivos_cadena = [n for n in cadena if disponible(n)]
-        vivos_cobertura = [n for n in vivos_cadena if n != "claude"]
+        vivos_cobertura = vivos_cadena
         if args.cobertura > 0 and len(vivos_cobertura) >= 2:
             import queue as _queue
             a, b = vivos_cobertura[0], vivos_cobertura[1]

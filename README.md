@@ -1,5 +1,7 @@
 # orquesta
 
+[![tests](https://github.com/smarroquinc10/orquesta/actions/workflows/tests.yml/badge.svg)](https://github.com/smarroquinc10/orquesta/actions/workflows/tests.yml)
+
 A single-file, zero-dependency command-line router for large language model APIs. It sends a prompt to one or many providers, falls back automatically when a provider is down, out of credit or misconfigured, and keeps a local log of call metadata so you can see what each provider costs and how reliable it is.
 
 *Versión en español más abajo.*
@@ -70,13 +72,21 @@ python orquesta.py --doctor
 python orquesta.py --costs --dias 30
 ```
 
-Other variables: `ORQUESTA_MODEL_<PROVIDER>` overrides a provider's default model; `ORQUESTA_LOG_FILE` moves the log; `ORQUESTA_CLAUDE_PRIMERO=resumen,documento` keeps Claude first in those roles instead of last.
+Other variables: `ORQUESTA_MODEL_<PROVIDER>` overrides a provider's default model; `ORQUESTA_LOG_FILE` moves the log; `ORQUESTA_ROL_<ROLE>=a,b,c` replaces a role's fallback order (for example `ORQUESTA_ROL_RAPIDO=groq,deepseek`). The default orders reflect one user's experience of cost and fit, not a ranking of vendors; adjust them to your accounts.
 
 Model names and prices in `PROVIDERS`, `MODELO_POR_ROL` and `PRECIOS` reflect what was available when this was written. Providers rename models often: list them with `--catalogos` and adjust.
 
+## Tests
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+The tests run offline and need no API keys: key redaction, redirect blocking, executable lookup, error diagnosis, personal-data detection, `.env` filtering and role handling. CI runs them on Linux, Windows and macOS.
+
 ## Status
 
-Extracted from a personal toolkit. The code and messages are in Spanish; contributions to translate, add tests or generalize are welcome.
+New project, extracted from a personal toolkit. The code and messages are in Spanish; contributions to translate, broaden the tests or generalize are welcome.
 
 ## License
 
